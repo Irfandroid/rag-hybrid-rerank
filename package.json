@@ -1,0 +1,10 @@
+{
+  "name": "rag-hybrid-rerank",
+  "private": true,
+  "type": "module",
+  "description": "RAG: hybrid search, rerank, dan skala 10 juta dokumen — kalkulator statis untuk desain sistem AI dari post @bhavs.ai",
+  "scripts": {
+    "test": "node --test",
+    "serve": "node scripts/serve.mjs"
+  }
+}

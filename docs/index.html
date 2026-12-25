@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RAG: hybrid search, rerank, dan skala 10 juta dokumen — AI System Design Lab 01/10</title>
+  <meta name="description" content="Apakah hybrid + rerank benar-benar menaikkan NDCG, dan berapa memori vektor di 10 juta dokumen? Klaim post: RAG at 10M documents: Hybrid search + reranking (NDCG 48.4 -&gt; 60.1)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%231f3be6%27/%3E%3Ctext x=%2716%27 y=%2721%27 font-family=%27monospace%27 font-size=%2713%27 font-weight=%27700%27 fill=%27white%27 text-anchor=%27middle%27%3E01%3C/text%3E%3C/svg%3E">
+  <link rel="preload" href="./fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#top">
+      <span class="brand-mark" aria-hidden="true">01</span>
+      <span>AI System Design Lab</span>
+    </a>
+    <nav aria-label="Navigasi">
+      <a href="#bukti">Bukti</a>
+      <a href="#seri">Seri</a>
+      <a href="https://github.com/Irfandroid/rag-hybrid-rerank">Kode</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero-single" id="top">
+      <div class="intro">
+        <div class="design-no">01 <span>/ 10</span></div>
+        <span class="design-cat">Retrieval</span>
+        <h1>RAG: hybrid search, rerank, dan skala 10 juta dokumen</h1>
+        <blockquote class="claim">“RAG at 10M documents: Hybrid search + reranking (NDCG 48.4 -&gt; 60.1)”</blockquote>
+        <p class="question">Apakah hybrid + rerank benar-benar menaikkan NDCG, dan berapa memori vektor di 10 juta dokumen?</p>
+      </div>
+      <div id="instrument-root"></div>
+    </section>
+
+    <section class="proof" id="bukti">
+      <div class="proof-head">
+        <h2>Cara angka ini dihitung</h2>
+        <p>NDCG diukur di BEIR SciFact lewat skrip reproducible; memori vektor memakai rumus tertutup. Tidak ada server, tidak ada API key.</p>
+      </div>
+      <div class="proof-grid">
+        <div>
+          <h3>Rumus</h3>
+          <p class="formula-block">NDCG@10 terukur di BEIR SciFact (300 query uji, 5.183 dokumen) + memori = dokumen x dimensi x byte per nilai</p>
+        </div>
+        <div>
+          <h3>Cek ulang</h3>
+          <p>Modul satu file: <a href="https://github.com/Irfandroid/rag-hybrid-rerank/blob/main/docs/lab/rag-scale.js"><code>docs/lab/rag-scale.js</code></a>. Test: <a href="https://github.com/Irfandroid/rag-hybrid-rerank/blob/main/tests/lab/rag-scale.test.mjs"><code>tests/lab/rag-scale.test.mjs</code></a>. Jalankan <code>npm test</code>, lalu <code>npm run serve</code> untuk buka di lokal.</p>
+        </div>
+        <div>
+          <h3>Sumber klaim</h3>
+          <p>Post <a href="https://www.instagram.com/p/DhHaLqfExGo/">@bhavs.ai</a> (18 Des 2026). Kutipan klaim di atas dihitung ulang dengan model tertutup, bukan hasil pengukuran vendor; asumsi ada di bagian "Asumsi dan batas".</p>
+        </div>
+      </div>
+      <div class="bench-wrap">
+        <h3>Diukur di BEIR SciFact</h3>
+        <div class="bench-scroll">
+          <table class="bench">
+            <thead>
+              <tr><th>Sistem</th><th>NDCG@10</th><th>Recall@10</th><th>MRR@10</th><th>ms / query</th></tr>
+            </thead>
+            <tbody>
+            <tr>
+              <td>BM25</td>
+              <td class="num">65,2%</td>
+              <td class="num">77,6%</td>
+              <td class="num">0,618</td>
+              <td class="num">30,9 ms</td>
+            </tr>
+            <tr>
+              <td>Dense (MiniLM-L6)</td>
+              <td class="num">64,5%</td>
+              <td class="num">78,3%</td>
+              <td class="num">0,605</td>
+              <td class="num">25,1 ms</td>
+            </tr>
+            <tr>
+              <td>Hybrid RRF (k=60)</td>
+              <td class="num">67,9%</td>
+              <td class="num">80,6%</td>
+              <td class="num">0,644</td>
+              <td class="num">73,6 ms</td>
+            </tr>
+            <tr>
+              <td>Hybrid + Rerank (top-50)</td>
+              <td class="num">68,6%</td>
+              <td class="num">81,6%</td>
+              <td class="num">0,652</td>
+              <td class="num">13.821,8 ms</td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="bench-note">300 query uji, 5.183 dokumen, relevansi biner (qrels test: 339). Model: <code>sentence-transformers/all-MiniLM-L6-v2</code> dan <code>cross-encoder/ms-marco-MiniLM-L-6-v2</code>. Skrip: <a href="https://github.com/Irfandroid/rag-hybrid-rerank/blob/main/research/bench_rag.py"><code>research/bench_rag.py</code></a>; laporan: <a href="https://github.com/Irfandroid/rag-hybrid-rerank/blob/main/research/REPORT.md">REPORT.md</a>. Timing adalah fase query di mesin ini dan tidak sebanding antar mesin.</p>
+      </div>
+    </section>
+
+    <section class="series" id="seri">
+      <div class="series-head">
+        <h2>Seri 10 desain sistem AI</h2>
+        <p>Sepuluh repo terpisah, satu desain per repo. Ini halaman 1 dari 10.</p>
+      </div>
+      <ol class="series-list">
+        <li class="series-item current">
+          <a href="#top" aria-current="page">
+            <span class="s-num">01</span>
+            <span class="s-title">RAG: hybrid search, rerank, dan skala 10 juta dokumen</span>
+            <span class="s-repo">halaman ini</span>
+          </a>
+        </li>
+        <li class="series-item">
+          <a href="https://irfandroid.github.io/kv-cache-budget/">
+            <span class="s-num">02</span>
+            <span class="s-title">KV cache: bottleneck yang tumbuh per token</span>
+            <span class="s-repo">kv-cache-budget</span>
+          </a>
+        </li>
+        <li class="series-item">
+          <a href="https://irfandroid.github.io/agent-context-growth/">
+            <span class="s-num">03</span>
+            <span class="s-title">Agent: 10 langkah menelan 110K token</span>
+            <span class="s-repo">agent-context-growth</span>
+          </a>
+        </li>
+        <li class="series-item">
+          <a href="https://irfandroid.github.io/multi-agent-cost/">
+            <span class="s-num">04</span>
+            <span class="s-title">Multi-agent: 90% mutu, 15x token?</span>
+            <span class="s-repo">multi-agent-cost</span>
+          </a>
+        </li>
+        <li class="series-item">
+          <a href="https://irfandroid.github.io/llm-gateway-routing/">
+            <span class="s-num">05</span>
+            <span class="s-title">LLM gateway: 70% rute, hemat 63%</span>
+            <span class="s-repo">llm-gateway-routing</span>
+          </a>
+        </li>
+        <li class="series-item">
+          <a href="https://irfandroid.github.io/vector-memory-scale/">
+            <span class="s-num">06</span>
+            <span class="s-title">Vector search 1B: 3,1 TB ke 64 GB</span>
+            <span class="s-repo">vector-memory-scale</span>
+          </a>
+        </li>
+        <li class="series-item">
+          <a href="https://irfandroid.github.io/recsys-latency-budget/">
+            <span class="s-num">07</span>
+            <span class="s-title">Recsys: 10 juta item ke 20 rekomendasi &lt;200 ms</span>
+            <span class="s-repo">recsys-latency-budget</span>
+          </a>
+        </li>
+        <li class="series-item">
+          <a href="https://irfandroid.github.io/fraud-baserate/">
+            <span class="s-num">08</span>
+            <span class="s-title">Fraud detection: matematika base-rate</span>
+            <span class="s-repo">fraud-baserate</span>
+          </a>
+        </li>
+        <li class="series-item">
+          <a href="https://irfandroid.github.io/finetune-breakeven/">
+            <span class="s-num">09</span>
+            <span class="s-title">Prompt, RAG, fine-tune: urutan dan titik impasnya</span>
+            <span class="s-repo">finetune-breakeven</span>
+          </a>
+        </li>
+        <li class="series-item">
+          <a href="https://irfandroid.github.io/eval-sample-size/">
+            <span class="s-num">10</span>
+            <span class="s-title">Eval 200 kasus bisa melewatkan drop 2 poin</span>
+            <span class="s-repo">eval-sample-size</span>
+          </a>
+        </li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>RAG: hybrid search, rerank, dan skala 10 juta dokumen · bagian 1 dari seri AI System Design Lab. Klaim dari post <a href="https://www.instagram.com/p/DhHaLqfExGo/">@bhavs.ai</a>. Kode <a href="https://github.com/Irfandroid/rag-hybrid-rerank">MIT</a>.</p>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
